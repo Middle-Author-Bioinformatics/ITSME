@@ -26,7 +26,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 SECONDS=0
 
-VERSION="1.9.0"
+VERSION="1.9.1"
 
 READS_1=""
 READS_2=""
@@ -380,7 +380,8 @@ Notes:
     graph junction has sufficient read-template support. SSU/LSU phylum
     conflicts remain chimeras; unresolved nonconflicting paths are promoted as
     tentative complete loci. Resolved paths with the same most-resolved
-    consensus taxonomy are collapsed to the longest representative.
+    consensus taxonomy are retained when their sequences differ. Only exact
+    sequence duplicates within the same consensus lineage are collapsed.
   * Dual-anchor contigs are validated for non-overlapping, consistently
     oriented 18S and 28S anchors and automatically oriented 18S-to-28S.
   * ITSx runs only on oriented contigs, avoiding reverse-orientation artifacts.
@@ -4047,10 +4048,9 @@ for path_id in sorted(path_summary):
         accepted_paths.append(path_id)
     path_decisions[path_id] = decision
 
-# Alternative graph paths with the same deepest SSU/LSU consensus are often
-# repeat/graph isoforms rather than independently identifiable taxa. Retain
-# every path in validation/, but report only the longest representative for
-# each resolved consensus lineage.
+# Preserve sequence differences among validated graph paths, including paths
+# with identical taxonomy. A taxonomic name is not a haplotype identifier.
+# Collapse only identical oriented sequences within the same consensus lineage.
 taxonomy_groups = {}
 for path_id in accepted_paths:
     consensus = taxonomy[path_id]['consensus_taxonomy']
@@ -4058,7 +4058,8 @@ for path_id in accepted_paths:
     # consensus stops at Eukaryota or Metazoa. That would hide real variants.
     key = (f'__{path_id}' if
            path_decisions[path_id]['path_status'] == 'TENTATIVE_COMPLETE_UNRESOLVED'
-           else (consensus.casefold() if resolved(consensus) else f'__{path_id}'))
+           else ((consensus.casefold(), oriented_records[path_id][1])
+                 if resolved(consensus) and path_id in oriented_records else f'__{path_id}'))
     taxonomy_groups.setdefault(key, []).append(path_id)
 
 representative_paths = []
@@ -4083,7 +4084,7 @@ for path_id, representative in collapsed_to.items():
     path_decisions[path_id]['promoted_locus'] = promoted[representative]
     path_decisions[path_id]['path_status'] = 'COLLAPSED_SAME_TAXONOMY'
     path_decisions[path_id]['reason'] = (
-        f'same consensus taxonomy as {representative}; longest path retained')
+        f'identical oriented sequence and consensus taxonomy as {representative}; duplicate retained in validation')
 
 path_fields = ['path_id','promoted_locus','length_bp','node_count','junction_count',
                'supported_junctions','minimum_junction_spanning_templates',
@@ -4965,3 +4966,4 @@ log "Incomplete-locus summary CSV: $OUTDIR/partials.csv"
 log "Recruitment history: $METRICS"
 log "Recruitment graph checks: $GRAPH_METRICS"
 log "Total analysis time: $ELAPSED (HH:MM:SS)"
+
