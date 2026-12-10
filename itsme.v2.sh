@@ -26,7 +26,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 SECONDS=0
 
-VERSION="1.9.1"
+VERSION="1.9.2"
 
 READS_1=""
 READS_2=""
@@ -136,14 +136,14 @@ TAXON_BIN_SINGLE_FILES=()
 
 usage() {
     cat <<'EOF'
-ITSME v1.9.0 - taxon-binned, bridge-rescue eukaryotic rDNA reconstruction
+ITSME v1.9.2 - taxon-binned, bridge-rescue eukaryotic rDNA reconstruction
 
 Usage:
-  itsme.sh -1 R1.fastq.gz -2 R2.fastq.gz \
+  itsme.v2.sh -1 R1.fastq.gz -2 R2.fastq.gz \
       --db-dir RRNA_DB_DIR -o OUTPUT [options]
 
 Inward 18S-to-28S mode:
-  itsme.sh -1 R1.fastq.gz -2 R2.fastq.gz \
+  itsme.v2.sh -1 R1.fastq.gz -2 R2.fastq.gz \
       --left-db 18S.fasta --right-db 28S.fasta \
       -o OUTPUT [options]
 
@@ -151,6 +151,10 @@ Required:
   -1, --reads1 FILE                Raw forward reads
   -2, --reads2 FILE                Raw reverse reads
   -o, --output-dir DIR             New or empty output directory
+
+Additional input:
+  -s, -U, --single FILE            Additional unpaired or merged reads alongside
+                                  the required pair (do not duplicate reads)
 
 Seed databases:
       --db-dir DIR                  ITSME database root containing:
@@ -578,7 +582,7 @@ while [[ $# -gt 0 ]]; do
             need_value "$@"; READS_1="$2"; shift 2 ;;
         -2|--reads2)
             need_value "$@"; READS_2="$2"; shift 2 ;;
-        -s|--single)
+        -s|-U|--single)
             need_value "$@"; READS_SINGLE="$2"; shift 2 ;;
         -o|--output-dir)
             need_value "$@"; OUTDIR="$2"; shift 2 ;;
@@ -4966,4 +4970,5 @@ log "Incomplete-locus summary CSV: $OUTDIR/partials.csv"
 log "Recruitment history: $METRICS"
 log "Recruitment graph checks: $GRAPH_METRICS"
 log "Total analysis time: $ELAPSED (HH:MM:SS)"
+
 
