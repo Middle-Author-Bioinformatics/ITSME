@@ -2,15 +2,15 @@
 
 # Batch controller for ITSME v1.
 # Discovers paired FASTQs, creates one output directory per library, runs
-# itsme.sh sequentially, and combines per-library master summaries.
+# itsme.v2.sh sequentially, and combines per-library master summaries.
 
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-VERSION="1.7.2"
+VERSION="1.7.3"
 INPUT_DIR=""
 OUTPUT_DIR=""
-ITSME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/itsme.sh"
+ITSME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/itsme.v2.sh"
 RESUME=false
 STOP_ON_ERROR=false
 DRY_RUN=false
@@ -18,20 +18,20 @@ ITSME_ARGS=()
 
 usage() {
     cat <<'EOF'
-ITSME controller v1.7.2
+ITSME controller v1.7.3
 
-Run itsme.sh sequentially for every paired FASTQ library in a directory.
+Run itsme.v2.sh sequentially for every paired FASTQ library in a directory.
 
 Usage:
   itsme_controller.sh -i FASTQ_DIR -o OUTPUT_DIR [controller options] \
-      [itsme.sh options]
+      [itsme.v2.sh options]
 
 Required controller arguments:
   -i, --input-dir DIR       Directory containing paired FASTQ files
   -o, --output-dir DIR      Parent directory for per-library results
 
 Controller options:
-      --itsme FILE          ITSME executable [itsme.sh beside this script]
+      --itsme FILE          ITSME executable [itsme.v2.sh beside this script]
       --resume              Skip libraries with completed existing results
       --stop-on-error       Stop after the first failed library
       --dry-run             Print commands without running them
@@ -39,7 +39,7 @@ Controller options:
       --version             Show the controller version
 
 ITSME options:
-  All options not owned by the controller are passed directly to itsme.sh.
+  All options not owned by the controller are passed directly to itsme.v2.sh.
   In particular, provide --db-dir normally; no separator is required.
 
 Input naming:
@@ -121,18 +121,24 @@ done
 [[ -n "$INPUT_DIR" ]] || die "Missing -i/--input-dir."
 [[ -n "$OUTPUT_DIR" ]] || die "Missing -o/--output-dir."
 [[ -d "$INPUT_DIR" ]] || die "Input directory not found: $INPUT_DIR"
-[[ -x "$ITSME" ]] || die "ITSME executable not found or not executable: $ITSME"
+[[ -f "$ITSME" && -r "$ITSME" ]] || die "ITSME script not found or not readable: $ITSME"
 
 INPUT_DIR=$(cd "$INPUT_DIR" && pwd)
 mkdir -p "$OUTPUT_DIR" "$OUTPUT_DIR/logs"
 OUTPUT_DIR=$(cd "$OUTPUT_DIR" && pwd)
 ITSME=$(cd "$(dirname "$ITSME")" && pwd)/$(basename "$ITSME")
+if [[ "$ITSME" == *.sh ]]; then
+    ITSME_COMMAND=(bash "$ITSME")
+else
+    [[ -x "$ITSME" ]] || die "Custom ITSME entry point is not executable: $ITSME"
+    ITSME_COMMAND=("$ITSME")
+fi
 
 # Prevent the controller from silently overriding arguments it owns.
 for argument in "${ITSME_ARGS[@]}"; do
     case "$argument" in
         -1|--reads1|-2|--reads2|-o|--output-dir)
-            die "Do not pass $argument to itsme.sh; the controller supplies input and output paths." ;;
+            die "Do not pass $argument to itsme.v2.sh; the controller supplies input and output paths." ;;
     esac
 done
 
@@ -213,7 +219,7 @@ for index in "${!LIBRARIES[@]}"; do
         continue
     fi
 
-    command=("$ITSME" -1 "$r1" -2 "$r2" -o "$library_output" "${ITSME_ARGS[@]}")
+    command=("${ITSME_COMMAND[@]}" -1 "$r1" -2 "$r2" -o "$library_output" "${ITSME_ARGS[@]}")
     log "Starting library $library ($((index + 1))/${#LIBRARIES[@]})."
 
     if [[ "$DRY_RUN" == true ]]; then
@@ -286,3 +292,4 @@ log "Status table: $STATUS_FILE"
 log "Combined summary: $OUTPUT_DIR/batch_master_summary.csv"
 
 (( failures == 0 ))
+
