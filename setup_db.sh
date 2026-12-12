@@ -5,7 +5,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 DB_DIR="$PWD"
 THREADS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '1')"
 FORCE=false
@@ -18,10 +18,10 @@ TAXDUMP_URL="https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz"
 
 usage() {
     cat <<'EOF'
-ITSME database setup v1.0.0
+ITSME database setup v1.1.0
 
 Download and arrange the seed, NCBI BLAST, and taxonomy databases used by
-itsme.sh.
+itsme.v2.sh.
 
 Usage:
   setup_db.sh [options]
@@ -72,8 +72,12 @@ while (( $# > 0 )); do
 done
 
 [[ "$THREADS" =~ ^[1-9][0-9]*$ ]] || die "--threads must be a positive integer."
-command -v update_blastdb >/dev/null 2>&1 || \
-    die "update_blastdb was not found. Activate the ITSME environment first."
+UPDATER="$(command -v update_blastdb.pl || command -v update_blastdb || true)"
+[[ -n "$UPDATER" ]] || die "update_blastdb.pl (or update_blastdb) was not found. Activate the ITSME environment first."
+UPDATE_HELP="$("$UPDATER" --help 2>&1 || true)"
+has_update_option() {
+    [[ "$UPDATE_HELP" =~ (^|[^[:alnum:]_])-{1,2}$1([^[:alnum:]_]|$) ]]
+}
 command -v tar >/dev/null 2>&1 || die "tar was not found."
 
 if command -v curl >/dev/null 2>&1; then
@@ -102,12 +106,26 @@ download_file() {
 
     log "Downloading $(basename "$destination")."
     rm -f "$temporary"
-    if [[ "$DOWNLOADER" == "curl" ]]; then
-        curl --fail --location --retry 3 --continue-at - \
-            --output "$temporary" "$url"
-    else
-        wget --tries=3 --continue --output-document="$temporary" "$url"
-    fi
+    local candidate success=false
+    local urls=("$url")
+    # Public Galaxy seed endpoint: try HTTPS first, then the HTTP route reported
+    # by users when that endpoint's HTTPS transport is unavailable.
+    [[ "$url" == https://datacache.galaxyproject.org/* ]] && urls+=("${url/https:/http:}")
+    for candidate in "${urls[@]}"; do
+        rm -f "$temporary"
+        if [[ "$DOWNLOADER" == "curl" ]]; then
+            if curl --fail --location --retry 3 --output "$temporary" "$candidate"; then success=true; fi
+        else
+            if wget --tries=3 --output-document="$temporary" "$candidate"; then success=true; fi
+        fi
+        if [[ "$success" == true && "$destination" == *.fasta ]] && ! head -c 1 "$temporary" | grep -q '^>'; then
+            log "Response is not FASTA; rejecting $candidate"
+            success=false
+        fi
+        [[ "$success" == true ]] && break
+        log "Download failed: $candidate"
+    done
+    [[ "$success" == true ]] || { rm -f "$temporary"; die "Could not download $url"; }
     [[ -s "$temporary" ]] || die "Download produced an empty file: $url"
     mv -f "$temporary" "$destination"
 }
@@ -116,11 +134,19 @@ download_file "$LEFT_URL" "$DB_DIR/$LEFT_NAME"
 download_file "$RIGHT_URL" "$DB_DIR/$RIGHT_NAME"
 
 log "Downloading NCBI SSU, ITS, LSU, and taxonomy BLAST databases."
-UPDATE_ARGS=(--blastdb_version 5 --decompress --num_cores "$THREADS")
-[[ "$FORCE" == true ]] && UPDATE_ARGS+=(--force)
+UPDATE_ARGS=(--decompress)
+if has_update_option num_threads; then
+    UPDATE_ARGS+=(--num_threads "$THREADS")
+elif has_update_option num_cores; then
+    UPDATE_ARGS+=(--num_cores "$THREADS")
+else
+    log "Downloader has no recognized threading option; using its default."
+fi
+if [[ "$FORCE" == true ]] && has_update_option force; then UPDATE_ARGS+=(--force); fi
+log "Using NCBI downloader: $UPDATER"
 (
     cd "$NCBI_DIR"
-    update_blastdb "${UPDATE_ARGS[@]}" \
+    "$UPDATER" "${UPDATE_ARGS[@]}" \
         SSU_eukaryote_rRNA \
         ITS_eukaryote_sequences \
         LSU_eukaryote_rRNA \
@@ -156,3 +182,4 @@ EOF
 
 log "Database setup complete: $DB_DIR"
 log "Run ITSME with: --db-dir $DB_DIR"
+

@@ -23,20 +23,27 @@ Native SPAdes `NODE_...` contigs are retained when they meet the default 150-bp
 reporting minimum. ITSME also enumerates bounded assembly-graph paths and
 promotes them as `ITSME_LOCUS_...` sequences when they have the expected
 SSU–ITS1–5.8S–ITS2–LSU structure, supported graph junctions, and concordant SSU
-and LSU taxonomy. When several reconstructed paths have the same most-resolved
-consensus taxonomy, only the longest is reported as the representative. Every
-original path remains in `validation/graph_paths/` for audit. SSU/LSU conflicts
+and LSU taxonomy. Distinct validated graph sequences are retained even when taxonomy matches.
+Only exact oriented-sequence duplicates within the same resolved lineage share
+a representative. Every original path remains in `validation/graph_paths/`. SSU/LSU conflicts
 at domain, kingdom, or phylum are excluded from the master summary and reported
 FASTA, but retained with both assignments in dedicated chimera files.
 
 ## Install
 
+Clone the source before creating the environment; installing Conda tools alone
+does not install ITSME. `itsme.v2.sh` is the current entry point (1.9.2);
+`itsme.sh` is the older 1.8 pipeline. Tortuga installs this repository as a
+sibling dependency and calls `itsme.v2.sh`.
+
 ```bash
+git clone https://github.com/Middle-Author-Bioinformatics/ITSME.git /home/ark/MAB/bin/ITSME
+cd /home/ark/MAB/bin/ITSME
 mamba create -n itsme -c conda-forge -c bioconda \
+    python=3.11 biopython \
     bowtie2 samtools bcftools spades blast itsx bbmap \
     trimmomatic flash2 pigz seqkit --yes
 mamba activate itsme
-chmod +x itsme.sh itsme_controller.sh setup_db.sh
 ```
 
 The database directory supplied with `--db-dir` must contain:
@@ -56,15 +63,18 @@ itsme_db/
     └── merged.dmp
 ```
 
-Create or populate it with `./setup_db.sh`, optionally using
-`--db-dir /path/to/itsme_db`.
+Create or populate it with `bash /home/ark/MAB/bin/ITSME/setup_db.sh`, optionally using
+`--db-dir /path/to/itsme_db`. Helper 1.1.0 detects `update_blastdb.pl` or
+`update_blastdb`, probes the supported thread option, and falls back to the
+public HTTP seed endpoint if Galaxy HTTPS fails. It rejects non-FASTA seed
+responses. Check the helper version with `bash setup_db.sh --version`.
 
 ## Quick start
 
 Run one library with the balanced sensitivity preset:
 
 ```bash
-./itsme.sh \
+bash /home/ark/MAB/bin/ITSME/itsme.v2.sh \
     -1 sample_R1_001.fastq.gz \
     -2 sample_R2_001.fastq.gz \
     -o itsme_sample \
@@ -79,7 +89,7 @@ change it with `--min-report-length`. Individual ITS subregions may be shorter.
 Run all paired libraries in a directory:
 
 ```bash
-./itsme_controller.sh \
+bash /home/ark/MAB/bin/ITSME/itsme_controller.sh \
     -i /path/to/fastqs \
     -o /path/to/results \
     --db-dir /home/ark/databases/itsme_db \
@@ -97,13 +107,39 @@ No `--` separator is required before ITSME options.
 | `partials.csv` | Incomplete 18S/28S and other seed-anchored candidates without a validated complete ITS cassette |
 | `final/reported_loci.fasta` | Complete sequences corresponding one-for-one to the master-summary rows, with annotated region coordinates |
 | `final/complete_rDNA_loci.fasta` | Complete nonchimeric native and reconstructed rDNA loci |
-| `final/reconstructed_graph_loci.fasta` | Longest representative of each concordant reconstructed taxonomic group |
+| `final/reconstructed_graph_loci.fasta` | Distinct validated reconstructed sequences; exact duplicates share a representative |
 | `final/taxonomic_chimeras.fasta` | Structurally recovered loci excluded for SSU/LSU disagreement at phylum or above |
 | `final/taxonomic_chimeras.tsv` | Conflict rank and separate SSU/LSU assignments for excluded chimeras |
 | `final/graph_locus_validation.tsv` | Decision, SSU/LSU taxonomy, and representative mapping for every bounded graph path |
 | `final/partial_locus_contigs.fasta` | Native partial 18S/28S contigs retained from the assembly |
 | `validation/graph_paths/graph_candidate_paths.fasta` | Every bounded path before promotion filtering |
-| `validation/graph_paths/collapsed_same_taxonomy_paths.fasta` | Redundant reconstructed paths omitted in favor of the longest taxonomic representative |
+| `validation/graph_paths/collapsed_same_taxonomy_paths.fasta` | Exact duplicate paths omitted from the concise report (legacy filename) |
 | `run_summary.txt` | Run settings, counts, stopping reason, and elapsed time |
 
-Use `./itsme.sh --help` and `./itsme_controller.sh --help` for all options.
+Use `bash /home/ark/MAB/bin/ITSME/itsme.v2.sh --help` and `bash /home/ark/MAB/bin/ITSME/itsme_controller.sh --help` for all options.
+
+
+## Paired and single reads
+
+The current pipeline accepts paired `-1`/`-2` inputs plus `-s` (alias `-U`)
+additional unpaired reads. Paired `-1` and `-2` inputs are still required;
+single-read-only libraries are not currently supported. Merged reads belong in
+the single-read input. Supply each read
+once; do not also pass the original pairs when those same reads were merged.
+Tortuga currently supplies the original read pair and does not merge reads or
+create an additional single-read stream.
+
+## Recruitment stops and sea-star troubleshooting
+
+A rejected extension means newly recruited reads exceeded the configured growth
+or count guard. Previously accepted seed reads still proceed to assembly; this
+is different from a process failure. For example, 144.8-fold growth exceeds the
+3-fold default guard. Do not disable that guard globally to force a result.
+
+Use the current v2 entry point and inspect `taxon_bins/*/bridge_rescue.tsv`,
+`recruitment.tsv`, `recruitment_graph.tsv`, `partials.csv`, and the ITSx logs.
+V2 includes guarded contig-tip bridge rescue, but recovery on a particular sample
+still requires checking that sample's reads, graph and output. Zero complete
+loci, overlapping partial contigs and an ITSx 5.8S boundary failure cannot be
+diagnosed from one completion log alone. Overlapping contigs are assembly
+candidates, not proof of separate ITS haplotypes.
