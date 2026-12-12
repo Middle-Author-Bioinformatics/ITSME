@@ -55,7 +55,7 @@ def test_download_helper_accepts_installed_updater_and_compatible_options(tmp_pa
 
 def test_unpaired_alias_is_recognized_without_claiming_single_only_support():
     result=subprocess.run(['bash',str(ROOT/'itsme.v2.sh'),'-U','additional.fq.gz','--version'],text=True,capture_output=True)
-    assert result.returncode == 0 and result.stdout.strip() == '1.9.2'
+    assert result.returncode == 0 and result.stdout.strip() == '1.9.3'
     source=(ROOT/'itsme.v2.sh').read_text()
     assert 'Cannot read forward reads' in source and 'Cannot read reverse reads' in source
 
@@ -84,3 +84,4 @@ def test_batch_controller_launches_readable_shell_script_without_chmod(tmp_path)
                            '--itsme',str(entry),'--dry-run'],text=True,capture_output=True)
     assert result.returncode == 0,result.stdout+result.stderr
     assert 'bash' in result.stdout and 'itsme.v2.sh' in result.stdout
+

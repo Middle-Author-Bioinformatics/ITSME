@@ -143,3 +143,28 @@ still requires checking that sample's reads, graph and output. Zero complete
 loci, overlapping partial contigs and an ITSx 5.8S boundary failure cannot be
 diagnosed from one completion log alone. Overlapping contigs are assembly
 candidates, not proof of separate ITS haplotypes.
+
+## Recovering an ITSx 5.8S boundary false negative
+
+Version 1.9.3 verifies an uncertain 5.8S call against bundled, annotated reference
+genes before discarding the candidate. The initial reference panel covers sea
+stars; it is not a universal eukaryotic rescue database. No additional software
+or database download is required. Full-reference matches to at least two
+accessions, each with at least 95% identity, must support a unique location
+between the existing SSU/LSU anchors. Original ITSx calls and the inferred
+boundaries remain available. Assembly-join support and chimera checks still run.
+
+Saved runs can be reprocessed into a new directory, without repeating assembly:
+
+```bash
+python recover_its_annotation.py /path/to/native/itsme/output \
+  -o /path/to/new/recovered_output
+```
+
+The source must contain `final/` and `validation/`, including the saved unfiltered
+candidate FASTA and graph-validation tables. The original run is unchanged.
+The recovered locus is `recovered_output/final/reported_loci.fasta`; the ITS
+cassette and its components are written alongside it. Saved BLAST results are
+reused, so this command does not improve taxonomic resolution or replace the
+original Tortuga dashboard. See [annotation recovery](ANNOTATION_RECOVERY.md).
+
