@@ -2,6 +2,12 @@
 
 **Iterative Targeted Sequence Mining and Extension**
 
+For the combined ITS and mitochondrial workflow, use
+[ITSMito](https://github.com/Middle-Author-Bioinformatics/ITSMito)
+(formerly Tortuga). Its manual is available at
+[itsmito.readthedocs.io](https://itsmito.readthedocs.io/en/latest/).
+ITSME remains the separately maintained nuclear rDNA pipeline.
+
 ```text
 18S (SSU) ── ITS1 ── 5.8S ── ITS2 ── 28S (LSU)
 ```
@@ -33,7 +39,7 @@ FASTA, but retained with both assignments in dedicated chimera files.
 
 Clone the source before creating the environment; installing Conda tools alone
 does not install ITSME. `itsme.v2.sh` is the current entry point (1.9.2);
-`itsme.sh` is the older 1.8 pipeline. Tortuga installs this repository as a
+`itsme.sh` is the older 1.8 pipeline. ITSMito installs this repository as a
 sibling dependency and calls `itsme.v2.sh`.
 
 ```bash
@@ -126,7 +132,7 @@ additional unpaired reads. Paired `-1` and `-2` inputs are still required;
 single-read-only libraries are not currently supported. Merged reads belong in
 the single-read input. Supply each read
 once; do not also pass the original pairs when those same reads were merged.
-Tortuga currently supplies the original read pair and does not merge reads or
+ITSMito currently supplies the original read pair and does not merge reads or
 create an additional single-read stream.
 
 ## Recruitment stops and sea-star troubleshooting
@@ -166,5 +172,5 @@ candidate FASTA and graph-validation tables. The original run is unchanged.
 The recovered locus is `recovered_output/final/reported_loci.fasta`; the ITS
 cassette and its components are written alongside it. Saved BLAST results are
 reused, so this command does not improve taxonomic resolution or replace the
-original Tortuga dashboard. See [annotation recovery](ANNOTATION_RECOVERY.md).
+original ITSMito dashboard. See [annotation recovery](ANNOTATION_RECOVERY.md).
 
