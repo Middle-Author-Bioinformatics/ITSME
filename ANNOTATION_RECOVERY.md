@@ -75,7 +75,7 @@ The command regenerates:
 Saved BLAST results remain historical evidence and are not recalculated for the
 regenerated region FASTAs. The command does not infer the expected species from
 a sample name or assign it from a supplied comparison assembly. It does not
-refresh Tortuga's exported summaries or dashboard; the recovery is a separate
+refresh ITSMito's exported summaries or dashboard; the recovery is a separate
 native result directory for inspection.
 
 An alternative curated panel can be provided with `--references`. Each FASTA
