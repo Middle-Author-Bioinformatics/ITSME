@@ -5,6 +5,17 @@ import sys
 from pathlib import Path
 
 
+def cassette_counts(sequence):
+    """Count ambiguous positions in the oriented ITS cassette only."""
+    if not sequence:
+        return {}
+    sequence = sequence.upper()
+    n = sequence.count('N')
+    other = sum(base not in 'ACGTN' for base in sequence)
+    return dict(its_n_bp=n, its_other_ambiguous_bp=other, its_ambiguous_bp=n+other,
+                its_longest_n_run_bp=max((len(r) for r in re.findall('N+', sequence)), default=0))
+
+
 def collapse_cassettes(root, master_rows, reported_entries, read_fasta, write_fasta, fields):
     """Group accepted loci after all biological checks. Do not alter path evidence."""
     regions = {name: read_fasta(root / (name + '.fasta'))
@@ -14,6 +25,7 @@ def collapse_cassettes(root, master_rows, reported_entries, read_fasta, write_fa
     for row in master_rows:
         name = row['contig']
         sequence = regions['complete_ITS'].get(name, ('', ''))[1].upper()
+        row.update(cassette_counts(sequence))
         # A missing cassette is never evidence of identity.
         membership[name] = representatives.setdefault(sequence, name) if sequence else name
 
@@ -609,7 +621,8 @@ def build_locus_summary(root, expected="", near_top_fraction=0.95, min_junction_
     master_fields = ['contig','locus_type','length_bp','SSU_coordinates',
                      'ITS1_coordinates','5.8S_coordinates','ITS2_coordinates',
                      'LSU_coordinates','mean_depth','taxonomy_status',
-                     'consensus_taxonomy']
+                     'consensus_taxonomy',
+                     'its_n_bp', 'its_other_ambiguous_bp', 'its_ambiguous_bp', 'its_longest_n_run_bp']
     master_rows, partial_rows, reported_entries = [], [], []
     for contig in sorted(catalog):
         x, c, tax = itsx.get(contig, {}), coverage.get(contig, {}), taxonomy[contig]
