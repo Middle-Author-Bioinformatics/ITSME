@@ -179,6 +179,14 @@ reused, so this command does not improve taxonomic resolution or replace the
 original MITSscan dashboard. See [annotation recovery](ANNOTATION_RECOVERY.md).
 
 
+## Ambiguous bases
+
+The master summaries and `final/all_locus_records.tsv` report counts for the
+ITS1–5.8S–ITS2 sequence, excluding flanking rRNA. `its_ambiguous_bp` counts
+all bases outside A/C/G/T, including `its_n_bp` and `its_other_ambiguous_bp`.
+`its_longest_n_run_bp` gives the longest consecutive stretch of Ns. Counts
+ignore case. Missing sequences have blank counts.
+
 ## Distinct ITS sequences (1.9.4)
 
 After validation, the master summaries, reported_loci.fasta and region FASTAs
