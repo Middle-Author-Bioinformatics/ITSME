@@ -5,6 +5,48 @@ import sys
 from pathlib import Path
 
 
+def collapse_cassettes(root, master_rows, reported_entries, read_fasta, write_fasta, fields):
+    """Group accepted loci after all biological checks. Do not alter path evidence."""
+    regions = {name: read_fasta(root / (name + '.fasta'))
+               for name in ('complete_ITS', 'ITS1', '5_8S', 'ITS2')}
+    representatives = {}
+    membership = {}
+    for row in master_rows:
+        name = row['contig']
+        sequence = regions['complete_ITS'].get(name, ('', ''))[1].upper()
+        # A missing cassette is never evidence of identity.
+        membership[name] = representatives.setdefault(sequence, name) if sequence else name
+
+    keep = set(membership.values())
+    with (root / 'all_locus_records.tsv').open('w', newline='') as handle:
+        writer = csv.DictWriter(handle, fields, delimiter='\t', lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(master_rows)
+    with (root / 'its_membership.tsv').open('w', newline='') as handle:
+        writer = csv.writer(handle, delimiter='\t', lineterminator='\n')
+        writer.writerow(['representative', 'member', 'consensus_taxonomy'])
+        for row in master_rows:
+            member = row['contig']
+            writer.writerow([membership[member], member, row['consensus_taxonomy']])
+
+    write_fasta(root / 'all_reported_loci.fasta', reported_entries)
+    for region, records in regions.items():
+        write_fasta(root / ('all_' + region + '.fasta'), records.values())
+        write_fasta(root / (region + '.fasta'),
+                    [records[k] for k in membership if k in keep and k in records])
+    lineages = {}
+    for row in master_rows:
+        lineages.setdefault(membership[row['contig']], set()).add(row['consensus_taxonomy'])
+    concise = []
+    for row in master_rows:
+        name = row['contig']
+        if name in keep:
+            if len(lineages[name]) > 1:
+                row = dict(row, taxonomy_status='mixed_source_taxonomy', consensus_taxonomy='NA')
+            concise.append(row)
+    return concise, [(h, seq) for h, seq in reported_entries if h.split()[0] in keep]
+
+
 def build_locus_summary(root, expected="", near_top_fraction=0.95, min_junction_reads=3, min_report_length=150):
     root = Path(root)
     expected = expected.strip()
@@ -625,6 +667,8 @@ def build_locus_summary(root, expected="", near_top_fraction=0.95, min_junction_
         else:
             partial_rows.append(master_row)
 
+    master_rows, reported_entries = collapse_cassettes(
+        root, master_rows, reported_entries, fasta_records, write_fasta, master_fields)
     write_fasta(root / 'reported_loci.fasta', reported_entries)
 
     with (root / 'master_summary.tsv').open('w', newline='') as destination:

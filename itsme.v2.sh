@@ -27,7 +27,7 @@ IFS=$'\n\t'
 SECONDS=0
 ITSME_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-VERSION="1.9.3"
+VERSION="1.9.4"
 
 READS_1=""
 READS_2=""
@@ -3564,6 +3564,7 @@ run_ncbi_classification() {
         printf '===== %s =====\n' "$database" >> "$blast_dir/database_info.txt"
         blastdbcmd -db "$NCBI_DB_DIR/$database" -info >> "$blast_dir/database_info.txt"
     done
+    cp -- "$blast_dir/database_info.txt" "$OUTDIR/final/ncbi_database_info.txt"
     local ssu_queries="$blast_dir/SSU_queries.fasta"
     local lsu_queries="$blast_dir/LSU_queries.fasta"
     : > "$ssu_queries"
