@@ -115,3 +115,37 @@ def test_recovery_refuses_missing_evidence_or_existing_output(tmp_path):
     with pytest.raises(ValueError, match='Missing graph-validation evidence'):
         recover(source, tmp_path/'missing')
     assert not (tmp_path/'missing').exists()
+
+
+def test_same_cassette_different_flanks_retains_both_graph_paths(tmp_path):
+    source, seq, _, _ = fixture(tmp_path)
+    graph = source/'validation/graph_paths'
+    for path in [*source.glob('final/*.tsv'), *graph.glob('*.tsv')]:
+        lines = path.read_text().splitlines(keepends=True)
+        extra = ''.join(lines[1:]).replace('PATH_000001','PATH_000002')
+        path.write_text(''.join(lines) + extra)
+    for path in (graph/'graph_candidate_paths.fasta', source/'validation/oriented_locus_candidates.fasta'):
+        write_fasta(path, [('ITSME_BIN_001_PATH_000001', seq),
+                           ('ITSME_BIN_001_PATH_000002', 'T'+seq[1:])])
+    out = tmp_path/'recovered'
+    recover(source, out)
+    final = out/'final'
+    for name in ['complete_ITS', 'reported_loci', 'ITS1','5_8S','ITS2']:
+        assert len(fasta(final/(name+'.fasta'))) == 1
+        assert len(fasta(final/('all_'+name+'.fasta'))) == 2
+    assert len(read_tsv(final/'master_summary.tsv')) == 1
+    assert len(read_tsv(final/'locus_source_map.tsv')) == 2
+    assert len(read_tsv(final/'graph_locus_validation.tsv')) == 2
+    assert len({row['representative'] for row in read_tsv(final/'its_membership.tsv')}) == 1
+
+
+def test_lsu_audit_uses_source_query_and_keeps_runner_up(tmp_path):
+    from lsu_audit import audit
+    write_tsv(tmp_path/'master_summary.tsv', ['contig'], [{'contig':'locus1'}])
+    write_tsv(tmp_path/'locus_source_map.tsv', ['locus','source_path'],
+              [{'locus':'locus1', 'source_path':'p1'}])
+    hits = [dict(marker='LSU', query='p1', accession='A', bitscore='90', **{'class':'Asteroidea'}),
+            dict(marker='LSU', query='p1', accession='B', bitscore='100', **{'class':'Ophiuroidea'})]
+    write_tsv(tmp_path/'ncbi_blast_top_hits.tsv', list(hits[0]), hits)
+    result = list(audit(tmp_path))[0]
+    assert result[6] == 'B' and result[-2:] == ['A','90']

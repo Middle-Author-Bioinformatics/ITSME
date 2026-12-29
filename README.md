@@ -34,7 +34,7 @@ reporting minimum. ITSME also enumerates bounded assembly-graph paths and
 promotes them as `ITSME_LOCUS_...` sequences when they have the expected
 SSU–ITS1–5.8S–ITS2–LSU structure, supported graph junctions, and concordant SSU
 and LSU taxonomy. Distinct validated graph sequences are retained even when taxonomy matches.
-Only exact oriented-sequence duplicates within the same resolved lineage share
+At the graph-validation stage, exact full-length duplicates within a resolved lineage share
 a representative. Every original path remains in `validation/graph_paths/`. SSU/LSU conflicts
 at domain, kingdom, or phylum are excluded from the master summary and reported
 FASTA, but retained with both assignments in dedicated chimera files.
@@ -42,7 +42,7 @@ FASTA, but retained with both assignments in dedicated chimera files.
 ## Install
 
 Clone the source before creating the environment; installing Conda tools alone
-does not install ITSME. `itsme.v2.sh` is the current entry point (1.9.3);
+does not install ITSME. `itsme.v2.sh` is the current entry point (1.9.4);
 `itsme.sh` is the older 1.8 pipeline. MITSscan installs this repository as a
 sibling dependency and calls `itsme.v2.sh`.
 
@@ -178,3 +178,36 @@ cassette and its components are written alongside it. Saved BLAST results are
 reused, so this command does not improve taxonomic resolution or replace the
 original MITSscan dashboard. See [annotation recovery](ANNOTATION_RECOVERY.md).
 
+
+## Distinct ITS sequences (1.9.4)
+
+After validation, the master summaries, reported_loci.fasta and region FASTAs
+retain one record per identical oriented ITS1–5.8S–ITS2 sequence per library.
+Case is ignored. A substitution, indel or different ambiguity symbol keeps
+sequences separate. Missing sequences are never grouped. The first accepted
+record in stable catalog order supplies the displayed flanks. A disagreement
+between member lineages is flagged as mixed_source_taxonomy.
+
+In final/, join its_membership.tsv (member) to locus_source_map.tsv (locus)
+to recover source paths and nodes. all_locus_records.tsv, all_reported_loci.fasta
+and the all_* region files preserve the original calls. Graph validation,
+read support and candidate paths are unchanged. Counts of distinct cassettes
+do not establish copy number or the specimen's species.
+
+### Check 28S assignments
+
+Run this against a native result or a MITSscan cohort with the retained TSV files.
+
+```bash
+python lsu_audit.py RUN_DIR > lsu_audit.tsv
+```
+
+The audit shows the representative's 18S and 28S assignments, number of
+near-top LSU hits, top accession, identity, aligned length, query coverage and
+bit score. For sea stars it also shows the best retained Asteroidea hit.
+Blank fields indicate missing evidence. An absent Asteroidea hit in the
+reported list does not establish absence from the database. Compare the
+reference release in final/ncbi_database_info.txt and the full ncbi_LSU_hits.tsv
+when investigating conflicts. Default classification uses at most ten reported
+hits per marker, keeping scores at least 95% of the highest bit score. A single
+surviving hit can supply the entire lineage. Confirm target identity independently.
