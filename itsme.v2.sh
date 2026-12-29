@@ -4167,7 +4167,7 @@ else
     : > "$OUTDIR/final/ncbi_blast_top_hits.tsv"
     : > "$OUTDIR/final/taxonomy_validation.tsv"
     : > "$OUTDIR/final/rrna_locus_summary.tsv"
-    printf 'contig\tlocus_type\tlength_bp\tSSU_coordinates\tITS1_coordinates\t5.8S_coordinates\tITS2_coordinates\tLSU_coordinates\tmean_depth\ttaxonomy_status\tconsensus_taxonomy\n' \
+    printf 'contig\tlocus_type\tlength_bp\tSSU_coordinates\tITS1_coordinates\t5.8S_coordinates\tITS2_coordinates\tLSU_coordinates\tmean_depth\ttaxonomy_status\tconsensus_taxonomy\tits_n_bp\tits_other_ambiguous_bp\tits_ambiguous_bp\tits_longest_n_run_bp\n' \
         > "$OUTDIR/final/master_summary.tsv"
     cp -- "$OUTDIR/final/master_summary.tsv" "$OUTDIR/final/partials.tsv"
     : > "$OUTDIR/final/reconstructed_graph_loci.fasta"
@@ -4180,7 +4180,7 @@ else
         > "$OUTDIR/final/graph_locus_validation.tsv"
     printf 'locus\tsource_path\tnode_path\tpath_status\n' \
         > "$OUTDIR/final/locus_source_map.tsv"
-    printf 'contig,locus_type,length_bp,SSU_coordinates,ITS1_coordinates,5.8S_coordinates,ITS2_coordinates,LSU_coordinates,mean_depth,taxonomy_status,consensus_taxonomy\n' \
+    printf 'contig,locus_type,length_bp,SSU_coordinates,ITS1_coordinates,5.8S_coordinates,ITS2_coordinates,LSU_coordinates,mean_depth,taxonomy_status,consensus_taxonomy,its_n_bp,its_other_ambiguous_bp,its_ambiguous_bp,its_longest_n_run_bp\n' \
         > "$OUTDIR/master_summary.csv"
     cp -- "$OUTDIR/master_summary.csv" "$OUTDIR/partials.csv"
 fi
