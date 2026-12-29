@@ -149,3 +149,15 @@ def test_lsu_audit_uses_source_query_and_keeps_runner_up(tmp_path):
     write_tsv(tmp_path/'ncbi_blast_top_hits.tsv', list(hits[0]), hits)
     result = list(audit(tmp_path))[0]
     assert result[6] == 'B' and result[-2:] == ['A','90']
+
+
+def test_cassette_ambiguity(tmp_path):
+    from itsme_locus_summary import cassette_counts
+    assert cassette_counts('aNnRytN') == dict(
+        its_n_bp=3, its_other_ambiguous_bp=2, its_ambiguous_bp=5, its_longest_n_run_bp=2)
+    assert cassette_counts('') == {}
+    source, _, _, _ = fixture(tmp_path)
+    recover(source, tmp_path/'out')
+    for name in ('master_summary.tsv', 'all_locus_records.tsv'):
+        row, = read_tsv(tmp_path/'out'/'final'/name)
+        assert row['its_n_bp'] == row['its_other_ambiguous_bp'] == row['its_ambiguous_bp'] == '0'
